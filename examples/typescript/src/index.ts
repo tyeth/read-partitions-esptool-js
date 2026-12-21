@@ -571,13 +571,14 @@ readFlashData.onclick = async () => {
     });
     term.writeln(`\nSuccessfully read flash data from 0x${hexOffset}`);
     const mac = await esploader.chip.readMac(esploader);
-    esploader.transport.tracing = true;
-    console.log("Done reading, turned tracing back on.");
     const fileName = `flash_${chip}_${mac}_0x${hexOffset}_0x${size.toString(16)}b.bin`;
     initiateFileDownload(data, fileName);
   } catch (e) {
     console.error(e);
     term.writeln(`Failed reading flash from ${hexOffset}\nError: ${e.message}`);
+  } finally {
+    esploader.transport.tracing = true;
+    console.log("Done reading, turned tracing back on.");
   }
 };
 
@@ -588,7 +589,6 @@ readPartitionButton.onclick = async () => {
   try {
     esploader.transport.tracing = false;
     const data = await esploader.readFlash(offset, 800);
-    esploader.transport.tracing = true;
     const decodedData = decodePartitionTable(data);
     const tableData = decodedData.toCSV();
     term.writeln(`Extracted partition table from 0x${hexOffset}`);
@@ -603,6 +603,8 @@ readPartitionButton.onclick = async () => {
     const errMsg = `Failed extracting partition table from ${hexOffset}\nError: ${e.message}`;
     partitionTableOutput.innerHTML = errMsg;
     term.writeln(errMsg);
+  } finally {
+    esploader.transport.tracing = true;
   }
 };
 
@@ -674,8 +676,8 @@ function populatePartitionTable(partitionTableCSV: string) {
       columns[0] == "user_fs" ? columns[0] + " " + columns[1] : columns[0]
     } partition at ${columns[3]} with size ${columns[4]}`;
 
-    downloadButton.addEventListener("click", () => {
-      downloadPartitionRow(columns);
+    downloadButton.addEventListener("click", async () => {
+      await downloadPartitionRow(columns);
     });
 
     actionCell.appendChild(downloadButton);
@@ -709,26 +711,24 @@ function logToTerm(str: string) {
   console.log(str);
 }
 
-// Mock function for download action
 /**
- *
- * @param row
+ * Reads a partition from flash and offers it as a download.
+ * @param row Partition table row: name, type, subtype, offset, size.
  */
-function downloadPartitionRow(row: string[]) {
+async function downloadPartitionRow(row: string[]) {
   logToTerm(`Downloading partition/row: ${row}`);
   try {
     console.log("Turning off tracing and reading row: ", row);
     esploader.transport.tracing = false;
     lastProgress = -1;
-    const newJob = async () => {
-      const data = await esploader.readFlash(parseInt(row[3], 16), parseInt(row[4], 16), (pkt, progress, total) => {
-        checkAndShowProgress(total, progress);
-      });
-      logToTerm("\nDone fetching data, generating download...");
-      // Create blob and download to browser
-      generateDownloadLinkFromTableRow(row, data);
-    };
-    newJob();
+    // Await the read so errors reach the catch below and tracing is only
+    // turned back on once it has finished.
+    const data = await esploader.readFlash(parseInt(row[3], 16), parseInt(row[4], 16), (pkt, progress, total) => {
+      checkAndShowProgress(total, progress);
+    });
+    logToTerm("\nDone fetching data, generating download...");
+    // Create blob and download to browser
+    generateDownloadLinkFromTableRow(row, data);
   } catch (e) {
     console.error(e);
     logToTerm("Error fetching data:");
