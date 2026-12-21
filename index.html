@@ -1,15 +1,13 @@
-<!DOCTYPE html><html><head><script type="importmap">{"imports":{"1q9zw":"./stub_flasher_32h2.28b28a04.js","2lY8V":"./esp32c61.51ba51c9.js","3FBgI":"./esp32c3.527e984b.js","56ewk":"./esp32.e4013594.js","6dm9x":"./stub_flasher_8266.0471a748.js","7HS5L":"./stub_flasher_32c5.f12f7296.js","92hcW":"./stub_flasher_32.9b357a73.js","9S9CI":"./esp32s3.a28a5a1b.js","9dyO4":"./esp32c5.c483403e.js","DyJhg":"./esp32s2.5dab5c31.js","Q9vYd":"./esp32h2.b2d4a99f.js","aALBK":"./esp32c6.d67cdfc4.js","bs52d":"./stub_flasher_32c2.d8185e35.js","bufCH":"./stub_flasher_32p4.5a08309e.js","eZRsH":"./stub_flasher_32s2.055da212.js","epD2Y":"./stub_flasher_32s3.56a961c6.js","gMHKg":"./stub_flasher_32c6.20273bfe.js","hiEtq":"./stub_flasher_32c61.57cd34fb.js","i1Yyz":"./esp32p4.cd9b5c55.js","khKMY":"./esp32c2.abdbf025.js","lkv7f":"./stub_flasher_32c3.bcde28e5.js"}}</script>
+<!DOCTYPE html><html><head><script type="importmap">{"imports":{"2uRsK":"./esp32p4.f0442dfc.js","4qdm6":"./esp32c2.113c0a4c.js","5Xawx":"./esp32c5.15f80d56.js","5v5f9":"./esp32h4.7aab5fe4.js","80PmR":"./esp32p4-rev1.c30787b5.js","8CVbP":"./esp32h21.89175db3.js","Q4g3b":"./esp32s3.6a5d516a.js","apCD1":"./esp32s31.d0b9c0b1.js","b7EZh":"./esp32c3.ac4a5c8b.js","bI03a":"./esp32.7c2dff89.js","d4C9n":"./esp8266.2141726b.js","eymKq":"./esp32c61.41809844.js","i9qM8":"./esp32h2.5d32b5c6.js","iNF5q":"./esp32s2.af06caf3.js","l9EwH":"./esp32c6.c6bd9684.js"}}</script>
         <meta charset="utf-8">
-        <title>ESPTool with Partition Reading</title>
+        <title>ESP Tool</title>
         <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@4.19.0/css/xterm.css">
         <link href="https://fonts.googleapis.com/css?family=Orbitron" rel="stylesheet">
         <link rel="icon" href="favicon.ee2246ac.ico">
          <script src="https://cdn.jsdelivr.net/npm/xterm@4.19.0/lib/xterm.min.js"></script>
-         <script src="https://cdn.jsdelivr.net/npm/crypto-js@4.1.1/crypto-js.js"></script>
          <script src="https://ajax.googleapis.com/ajax/libs/jquery/2.1.1/jquery.min.js"></script>
          <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
-         <link rel="alternate" type="application/json+oembed" href="https://tyeth.github.io/read-partitions-esptool-js/oembed.json" title="ESP Partition Reader">
     </head>
     <body>
         <h1 align="center"><p><img src="esp-logo.e558125a.png" width="42" height="42" style="vertical-align: middle" crossorigin=""> ESP Tool</p></h1>
@@ -23,6 +21,14 @@
                 <input class="form-check-input" type="checkbox" id="debugLogging" value="">
                 <label class="form-check-label" for="debugLogging">Show Debug log</label>
             </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="useWebUsb" value="">
+                <label class="form-check-label" for="useWebUsb">WebUSB (CH340)</label>
+            </div>
+            <p style="color: #555; max-width: 720px; margin: 8px auto 0; font-size: 12px">
+              On macOS, Windows, and Linux the kernel usbserial driver often claims CH340, so WebUSB
+              <code>claimInterface</code> fails unless the driver is unbound. Android/Chrome OTG is the reliable WebUSB case.
+            </p>
           </div>
         <div class="container" id="main">
             <hr>
@@ -31,7 +37,9 @@
                 <label for="baudrates" id="lblBaudrate">Baudrate:</label>
                 <label style="display: none" id="lblConnTo">Connected to device: </label>
                 <select name="baudrates" id="baudrates">
-                    <option value="921600">921600</option>
+                    <option value="3000000">3000000</option>
+                    <option value="2000000">2000000</option>
+                    <option value="921600" selected="">921600</option>
                     <option value="460800">460800</option>
                     <option value="230400">230400</option>
                     <option value="115200">115200</option>
@@ -63,33 +71,59 @@
                         </tbody>
                     </table>
                     <input class="btn btn-info btn-sm" type="button" id="addFile" value="Add File">
+                    <input class="btn btn-info btn-sm" type="button" id="addHexFile" value="Add HEX File">
+                    <input type="file" id="hexFileInput" accept=".hex" style="display: none">
+                    <br><br>
+                    <label for="flashMode" id="lblFlashMode">Flash Mode:</label>
+                    <select name="flashMode" id="flashMode">
+                        <option value="keep" selected="">keep</option>
+                        <option value="dio">dio</option>
+                        <option value="qio">qio</option>
+                        <option value="dout">dout</option>
+                        <option value="qout">qout</option>
+                    </select>
+                    <br><br>
+                    <label for="flashFreq" id="lblFlashFreq">Flash Frequency:</label>
+                    <select name="flashFreq" id="flashFreq">
+                        <option value="keep">keep</option>
+                    </select>
+                    <br><br>
+                    <label for="flashSize" id="lblFlashSize">Flash Size:</label>
+                    <select name="flashSize" id="flashSize">
+                        <option value="detect">detect</option>
+                        <option value="keep">keep</option>
+                    </select>
+                    <br><br>
+                    <input type="checkbox" id="eraseAll">
+                    <label for="eraseAll" id="lblEraseAll">Erase all</label>
+                    <br><br>
                     <input class="btn btn-info btn-sm" type="button" id="programButton" value="Program">
                 </div>
                 <output id="list"></output>
                 <hr>
                 <div id="readPartitionTable">
-					<h3>Read Flash</h3>
-					<div id="readFlash" style="display: flex">
-						<div style="flex-grow: 1; align-content: space-around; align-self: flex-start; align-items: baseline; display: inline-flex">
-							<label for="partitionOffset">Partition Table Offset: </label>
-							<div style="padding: 0 1rem; display: inline-block"><b>0x</b> <input type="text" id="partitionOffset" value="8000" step="1000" style="width: 7rem"></div>
-							<input class="btn btn-info btn-sm" type="button" id="readPartitionButton" value="Read Partition Table">
-						</div>
-						<div style="flex-grow: 1; align-self: flex-end; align-items: baseline; padding-left: 3rem; display: inline-flex">
-							<label for="readFlashOffset">Read Offset: </label>
-							<div style="padding: 0 2rem 0 .5rem; display: inline-block">
+                    <h3>Read Flash</h3>
+                    <div id="readFlash" style="display: flex">
+                        <div style="flex-grow: 1; align-content: space-around; align-self: flex-start; align-items: baseline; display: inline-flex">
+                            <label for="partitionOffset">Partition Table Offset: </label>
+                            <div style="padding: 0 1rem; display: inline-block"><b>0x</b> <input type="text" id="partitionOffset" value="8000" step="1000" style="width: 7rem"></div>
+                            <input class="btn btn-info btn-sm" type="button" id="readPartitionButton" value="Read Partition Table">
+                        </div>
+                        <div style="flex-grow: 1; align-self: flex-end; align-items: baseline; padding-left: 3rem; display: inline-flex">
+                            <label for="readFlashOffset">Read Offset: </label>
+                            <div style="padding: 0 2rem 0 .5rem; display: inline-block">
                                 <b>0x</b> <input type="text" id="readFlashOffset" value="0" step="1000" style="width: 7rem"></div>
-							<label for="readFlashSize">Size: </label>
-							<div style="padding: 0 2rem 0 .5rem; display: inline-block">
+                            <label for="readFlashSize">Size: </label>
+                            <div style="padding: 0 2rem 0 .5rem; display: inline-block">
                                 <b>0x</b> <input type="text" id="readFlashSize" value="1000" step="1000" style="width: 10rem">
-								<div style="display: inline-block">
+                                <div style="display: inline-block">
                                     <input type="checkbox" id="readFlashAll" title="Read All data from offset to end of flash">
                                     <label for="readFlashAll" title="Read All data from offset to end of flash">&nbsp;All</label>
                                 </div>
-							</div>
-							<input class="btn btn-info btn-sm" type="button" id="readFlashData" value="Read Flash Data">
-						</div>
-					</div>
+                            </div>
+                            <input class="btn btn-info btn-sm" type="button" id="readFlashData" value="Read Flash Data">
+                        </div>
+                    </div>
                 </div>
                 <div id="partitionTableOutput" style="margin: 1rem 0">
                     <table class="table table-striped" id="partitionTable">
@@ -109,6 +143,10 @@
                     <option value="115200">115200</option>
                     <option value="74880">74880</option>
                 </select>
+                <label for="reconnectDelay" id="lblReconnectDelay">Reconnect Delay (ms):</label>
+                <input type="number" id="reconnectDelay" name="reconnectDelay" value="1000" min="100" max="10000" step="100">
+                <label for="maxRetries" id="lblMaxRetries">Max Retries:</label>
+                <input type="number" id="maxRetries" name="maxRetries" value="5" min="1" max="20" step="1">
 
                 <br><br>
 
@@ -119,7 +157,7 @@
             </div>
             <div id="terminal"></div>
         </div>
-        <script src="typescript.89fa9879.js" type="module"></script>
+        <script src="typescript.fca55371.js" type="module"></script>
         <script>// Safari 3.0+ "[object HTMLElementConstructor]"
 var isSafari = /constructor/i.test(window.HTMLElement) || function(p) {
     return p.toString() === "[object SafariRemoteNotification]";
